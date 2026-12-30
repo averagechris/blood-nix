@@ -69,7 +69,9 @@ nix develop "git+file://$PWD" -c blood --version
 nix run github:averagechris/blood-nix#versions -- X.Y.Z
 ```
 
-The report links to release notes, migration instructions and API changes for each step. Read every step if you skip releases. Look for renamed packages, changed permissions and removed APIs. Check the new skill instructions before enabling them. Skip any upstream `blood update` or installation commands.
+The report lists each newer version available in this fork. If a version is missing or a migration guide or API diff link doesn't work, check [Blood's release history](https://github.com/anomalyco/blood/releases). Those files are optional.
+
+Read the notes for each release you cross. Look for renamed packages, changed permissions and removed APIs. Check the new skill instructions before enabling them. Skip upstream `blood update` and installation commands.
 
 ### Try a version
 
@@ -86,6 +88,8 @@ Replace `X.Y.Z` with the version you want. The templates use the project manifes
 nix develop "git+file://$PWD" -c blood toolchain use X.Y.Z
 nix develop "git+file://$PWD" -c blood --version
 ```
+
+The development shell selects the matching Blood skill. The fork's `blood-ui`, editor plugins and Tree-sitter grammar still follow the fork's default compiler. If you use them, check your UI build and editor support with the new compiler.
 
 If `package.lock` includes Blood's own packages, update them with `nix develop "git+file://$PWD" -c blood pkg update`. This can fetch packages and move other dependencies. Inspect the lock diff, apply any code migrations, and run the checks.
 

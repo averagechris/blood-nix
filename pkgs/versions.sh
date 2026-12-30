@@ -19,6 +19,7 @@ repo=https://github.com/anomalyco/blood
 echo
 echo "Changes from $current to $latest"
 echo "$repo/compare/v$current...v$latest"
+echo "For skipped versions or missing migration and API files, see $repo/releases"
 found=false
 for version in "${versions[@]}"; do
   if [[ "$version" == "$current" ]]; then
@@ -38,4 +39,5 @@ echo "Refresh the catalog with nix flake update blood-nix."
 echo "To select $latest in a project using the templates, run:"
 echo "  nix develop \"git+file://\$PWD\" -c blood toolchain use $latest"
 echo "Reopen the shell, check package.lock and run nix flake check."
+echo "Editor plugins, the grammar and blood-ui follow the fork default ($BLOOD_DEFAULT)."
 echo "https://github.com/averagechris/blood-nix#upgrade-a-project"
