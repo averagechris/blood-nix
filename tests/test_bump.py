@@ -248,6 +248,14 @@ class CommitObjectTest(unittest.TestCase):
 
 
 class PrefetchSourceTest(unittest.TestCase):
+    def test_source_must_match_the_attested_tree(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory)
+            bump.verify_source_tree(source, COMMIT_BODY)
+            (source / "extra").write_bytes(b"unexpected")
+            with self.assertRaisesRegex(bump.BumpError, "differs from the attested commit"):
+                bump.verify_source_tree(source, COMMIT_BODY)
+
     def test_reads_the_hash_and_path_nix_reports(self) -> None:
         result = subprocess.CompletedProcess([], 0, stdout=json.dumps({"hash": SOURCE_HASH, "storePath": "/x"}))
         with mock.patch.object(bump.subprocess, "run", return_value=result) as run:
@@ -427,6 +435,7 @@ class CommandTest(unittest.TestCase):
             mock.patch.object(bump, "verify_release", self.verify),
             mock.patch.object(bump, "read_tagged_commit", side_effect=lambda _: self.commit_body),
             mock.patch.object(bump, "prefetch_source", return_value=bump.Source(SOURCE_HASH, self.source)) as prefetch,
+            mock.patch.object(bump, "verify_source_tree"),
             contextlib.redirect_stdout(stdout),
             contextlib.redirect_stderr(stderr),
         ):
@@ -465,6 +474,11 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(status, 0)
         self.assertIn("added Blood v1.2.3; the default stays v1.2.2", output)
         self.assertEqual(self.pins(), {**OLD_PINS, "releases": {**OLD_PINS["releases"], VERSION: self.release}})
+
+    def test_rejects_lower_or_impossible_security_floors(self) -> None:
+        for floor, error in (("1.0.0", "lower the security floor"), ("2.0.0", "below its security floor")):
+            (self.source / bump.DISPATCH).write_text(DISPATCH.replace("1.2.0", floor))
+            self.assert_refuses(error)
 
     def test_can_make_a_pinned_release_the_default(self) -> None:
         self.run_command("--no-default", VERSION)

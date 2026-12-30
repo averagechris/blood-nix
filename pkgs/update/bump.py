@@ -74,8 +74,8 @@ def with_retries(operation: Callable[[], Result]) -> Result:
     return operation()
 
 
-def run(*command: str) -> bytes:
-    result = subprocess.run(command, capture_output=True)
+def run(*command: str, env: dict[str, str] | None = None) -> bytes:
+    result = subprocess.run(command, capture_output=True, env=env)
     if result.returncode != 0:
         detail = result.stderr.decode("utf-8", "replace").strip() or f"exit status {result.returncode}"
         raise TransientError(f"{' '.join(command)}: {detail}")
@@ -329,6 +329,27 @@ def prefetch_source(commit: str) -> Source:
     return Source(prefetched["hash"], Path(prefetched["storePath"]))
 
 
+def verify_source_tree(source: Path, commit_body: bytes) -> None:
+    with tempfile.TemporaryDirectory() as directory:
+        env = {
+            "PATH": os.environ["PATH"],
+            "GIT_DIR": directory,
+            "GIT_WORK_TREE": str(source),
+            "GIT_CONFIG_GLOBAL": os.devnull,
+            "GIT_CONFIG_NOSYSTEM": "1",
+        }
+
+        def git(*args: str) -> bytes:
+            return run("git", "-C", str(source), *args, env=env).strip()
+
+        git("init", "--quiet", "--template=")
+        empty = git("write-tree").decode()
+        git("--attr-source=" + empty, "add", "--force", "--all", "--", ".")
+        tree = git("write-tree")
+    if not commit_body.startswith(b"tree " + tree + b"\n"):
+        raise BumpError("the unpacked source tree differs from the attested commit")
+
+
 def parse_oldest_pin(text: str) -> str:
     pins = OLDEST_CHECKOUT_PIN.findall(text)
     if len(pins) != 1:
@@ -408,8 +429,10 @@ def bump(pin_path: Path, requested: str | None, *, set_default: bool) -> str:
 
     attestation = parse_attestation(verify_release(version), version)
     platforms = build_platforms(version, attestation.digests, fetch_checksums(version, attestation.digests))
-    commit_object = encode_commit_object(read_tagged_commit(version), attestation.commit)
+    body = read_tagged_commit(version)
+    commit_object = encode_commit_object(body, attestation.commit)
     source = prefetch_source(attestation.commit)
+    verify_source_tree(source.path, body)
     release: dict[str, object] = {
         "commit": attestation.commit,
         "commitObject": commit_object,
@@ -434,6 +457,10 @@ def bump(pin_path: Path, requested: str | None, *, set_default: bool) -> str:
     if set_default:
         updated["default"] = version
         updated["oldestPin"] = parse_oldest_pin((source.path / DISPATCH).read_text(encoding="utf-8"))
+        if version_order(updated["oldestPin"]) < version_order(current["oldestPin"]):
+            raise BumpError("refusing to lower the security floor; use --no-default to add an older release")
+        if version_order(version) < version_order(updated["oldestPin"]):
+            raise BumpError("the proposed default is below its security floor")
     changes: dict[Path, str] = {}
     rendered = render(updated)
     if rendered != text:

@@ -68,7 +68,7 @@ Run `git add -N <file>` on new files, because Nix ignores files that Git does no
 | Command | What it does |
 |---|---|
 | `just bump` | Pins the latest release and makes it the default |
-| `just bump 0.0.21` | Pins that release and makes it the default |
+| `just bump 0.0.26` | Pins that release and makes it the default |
 | `just bump --no-default 0.0.21` | Pins that release and keeps the current default |
 
 Each entry holds what the updater verified:
@@ -77,11 +77,11 @@ Each entry holds what the updater verified:
 |---|---|
 | `commit` | The commit that the release attestation names |
 | `commitObject` | That commit as Git stores it, in base64. Its SHA-1 is `commit`. |
-| `sourceHash` | Nix hash of the source archive for `commit` |
+| `sourceHash` | Nix hash of the source archive after Git verifies its tree against `commit` |
 | `platforms` | Release archives, with hashes from the attestation that also match `SHA256SUMS.txt` |
 | `seed` | The older compiler that built the release, from `.github/release/seed.json`. It lists only the platforms that upstream lists. |
 
-`oldestPin` is `OLDEST_CHECKOUT_PIN` from the default release's compiler, the oldest version Blood lets a project pin. The updater keeps every earlier entry and refuses to change one, because a published release must stay the same.
+`oldestPin` is `OLDEST_CHECKOUT_PIN` from the default release's compiler, the oldest version Blood lets a project pin. A default update cannot lower this floor. Use `--no-default` for older releases. The updater keeps every earlier entry and refuses to change one, because a published release must stay the same.
 
 `project-selector` compares the compiler that blood-nix chooses with the one that Blood itself would run for the same manifest.
 
