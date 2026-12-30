@@ -85,7 +85,7 @@ Each entry holds what the updater verified:
 
 `project-selector` compares the compiler that blood-nix chooses with the one that Blood itself would run for the same manifest.
 
-The `releases` check evaluates every release, but it runs only the newest one that is older than the default. It also evaluates `tests.source` for every release that pins a seed for the system, and fails if `tests.source` evaluates without one.
+The `releases` check evaluates every release and runs the newest one older than the default. For each pin newer than the default it runs the packaging tests and checks the managed skill version. It also evaluates `tests.source` for every release that pins a seed for the system, and fails if `tests.source` evaluates without one.
 
 ## Review a compiler update
 

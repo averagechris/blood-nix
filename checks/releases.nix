@@ -74,6 +74,7 @@
   in
     !hasSeed release || !bloodReleases ? ${release.seed.version} || drvPath (release.seedArchive system) == drvPath pinnedSeed.unwrapped.src;
 
+  candidates = lib.filter (release: lib.versionOlder blood.version release.version) (builtins.attrValues bloodReleases);
   previousReleases = lib.filter (version: lib.versionOlder version blood.version) (builtins.attrNames bloodReleases);
   latestPrevious = lib.take 1 (lib.sort (left: right: lib.versionOlder right left) previousReleases);
 in
@@ -107,5 +108,10 @@ in
           ${bloodReleases.${version}}/bin/blood --version | grep -F "blood ${version} "
         '')
         latestPrevious}
+      ${lib.concatMapStrings (release: ''
+          test -e ${release.tests.packaging}
+          grep -Fxq "${release.version}" ${release.skill}/.version
+        '')
+        candidates}
       touch "$out"
     ''
