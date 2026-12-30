@@ -15,7 +15,7 @@
       default = blood-nix.lib.${system}.buildBloodPackage {
         pname = "app";
         version = "0.1.0";
-        src = ./.;
+        src = blood-nix.lib.${system}.projectSource ./.;
         doLint = true;
       };
     });

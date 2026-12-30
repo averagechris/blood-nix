@@ -39,6 +39,15 @@
 
     lib = forAllSystems (pkgs: {
       inherit (bloodPackages pkgs) buildBloodPackage mkDevShell selectBlood;
+      projectSource = src:
+        lib.cleanSourceWith {
+          inherit src;
+          filter = path: type:
+            type
+            != "regular"
+            || dirOf path != toString (src.origSrc or src)
+            || !lib.elem (baseNameOf path) ["AGENTS.md" ".envrc" ".gitignore" "flake.nix" "flake.lock"];
+        };
     });
 
     overlays.default = final: _prev: let

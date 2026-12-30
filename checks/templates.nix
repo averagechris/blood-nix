@@ -21,12 +21,20 @@
     outputs;
 
   templates = lib.mapAttrs (_: template: outputsOf template.path) (removeAttrs self.templates ["default"]);
+  filtered = self.lib.${system}.projectSource (lib.cleanSource self.templates.app.path);
   packages = lib.mapAttrs (_: outputs: outputs.packages.${system}.default) templates;
   attributes = lib.concatMapAttrsStringSep "\n" (_: outputs: "${outputs.checks.${system}.default} ${outputs.devShells.${system}.default}") templates;
 in
   runCommand "blood-templates-check" {inherit attributes;} ''
+    test ! -e ${filtered}/flake.nix
+    test -f ${filtered}/package.blood
     test "$(${lib.getExe packages.app})" = "hello, app"
     test "$(${lib.getExe packages.workspace})" = "hello, workspace"
+    for source in ${lib.concatMapStringsSep " " (package: toString package.src) (lib.attrValues packages)}; do
+      for file in AGENTS.md .envrc .gitignore flake.nix flake.lock; do
+        test ! -e "$source/$file"
+      done
+    done
     cmp ${packages.lib}/share/blood/greeting/lib.blood ${self.templates.lib.path}/lib.blood
     for template in ${self.templates.app.path} ${self.templates.lib.path} ${self.templates.workspace.path}; do
       grep -Fxq 'watch_file flake.nix flake.lock workspace.blood package.blood package.lock' "$template/.envrc"
