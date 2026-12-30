@@ -559,16 +559,21 @@ class CommandTest(unittest.TestCase):
         self.assertEqual(plan["missing"], ["1.2.1"])
         self.assertIn("https://api.github.com/repos/anomalyco/blood/releases?per_page=100&page=2", self.requests)
 
-    def test_refuses_to_plan_without_changing_the_default(self) -> None:
-        stderr = io.StringIO()
-        with (
-            mock.patch.object(bump, "fetch_bytes", self.fetch),
-            contextlib.redirect_stderr(stderr),
-            self.assertRaises(SystemExit) as refusal,
-        ):
-            bump.main(["--pin", str(self.pin), "--plan", "--no-default"])
-        self.assertEqual(refusal.exception.code, 2)
-        self.assertIn("--no-default cannot be used with --plan", stderr.getvalue())
+    def test_failed_releases_leave_other_backfills_a_turn(self) -> None:
+        published = [PlanUpdatesTest.release(v) for v in ("1.2.10", "1.2.3", "1.2.4")]
+        self.responses[f"{bump.API}/repos/{bump.REPO}/releases?per_page=100&page=1"] = json.dumps(published).encode()
+        before = self.pin.read_bytes()
+        for run, expected in enumerate(["1.2.10", "1.2.3", "1.2.10", "1.2.4", "1.2.10", "1.2.3"], 1):
+            status, output, errors = self.run_command("--next-for-run", str(run))
+            self.assertEqual(status, 0, errors)
+            self.assertEqual(output.strip(), expected)
+        self.assertEqual(self.pin.read_bytes(), before)
+
+    def test_rejects_invalid_planning_modes_before_discovery(self) -> None:
+        for args in (["--plan", "--no-default"], ["--next-for-run", "1", "--no-default"], ["--next-for-run", "0"]):
+            with self.subTest(args=args), self.assertRaises(SystemExit) as refusal:
+                self.run_command(*args)
+            self.assertEqual(refusal.exception.code, 2)
         self.assertEqual(self.requests, [])
 
     def test_finds_the_pin_from_a_subdirectory(self) -> None:
@@ -759,6 +764,17 @@ class RepositoryPinTest(unittest.TestCase):
 
 
 class PlanUpdatesTest(unittest.TestCase):
+    def test_rotation_adapts_to_new_releases_and_completed_backfills(self):
+        missing = ["0.0.27", "0.0.28"]
+        self.assertEqual(bump.select_release(missing, 1), "0.0.28")
+        self.assertEqual(bump.select_release(missing, 2), "0.0.27")
+        missing.append("0.0.29")
+        self.assertEqual(bump.select_release(missing, 3), "0.0.29")
+        self.assertEqual(bump.select_release(missing, 4), "0.0.28")
+        for run in (5, 6):
+            self.assertEqual(bump.select_release(["0.0.27"], run), "0.0.27")
+            self.assertEqual(bump.select_release([], run), "")
+
     @staticmethod
     def release(
         version: str,

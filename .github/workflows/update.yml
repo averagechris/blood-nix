@@ -23,17 +23,18 @@ jobs:
         with:
           persist-credentials: false
       - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa
-      - name: Verify the newest missing stable release
+      - name: Verify the selected stable release
         id: pin
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          version=$(python3 -I -B pkgs/update/bump.py --plan | jq -r '.missing[-1] // empty')
+          version=$(python3 -I -B pkgs/update/bump.py --next-for-run "$GITHUB_RUN_NUMBER")
           if [[ -z "$version" ]]; then
             echo "No complete release to add" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
+          echo "Checking Blood $version" >> "$GITHUB_STEP_SUMMARY"
           nix shell --inputs-from "git+file://$PWD?shallow=1" nixpkgs#just --command just bump --no-default "$version"
           python3 -B -m unittest discover -s tests -p test_bump.py -k RepositoryPinTest
           record=$(jq -ce --arg v "$version" '.releases[$v]' pkgs/releases.json)

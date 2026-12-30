@@ -91,11 +91,15 @@ The `releases` check evaluates every release and runs the newest one older than 
 
 ### Automatic additions
 
-Every six hours [Update Blood](.github/workflows/update.yml) picks the newest missing stable release at or above the security floor with all three archives and checksums. It catches up on older gaps on later runs. The read-only job runs `just bump --no-default VERSION` and the repository pin tests. A separate job runs `just check-release VERSION` on each supported platform using that same record. It checks archive hashes through Nix, exercises the compiler and wrapper, and checks that the managed skill builds and reports the right version.
+Every six hours [Update Blood](.github/workflows/update.yml) tries one missing stable release at or above the security floor with all three archives and checksums. Odd-numbered runs pick the newest. Even-numbered runs take turns among the older releases. If only one version is missing, every run tries it.
+
+The read-only job runs `just bump --no-default VERSION` and the repository pin tests. A separate job runs `just check-release VERSION` on each supported platform using that same record. It checks archive hashes through Nix, exercises the compiler and wrapper, and checks that the managed skill builds and reports the right version.
 
 Only the final job can write. It starts from the original commit on `averagechris/blood-nix`, adds the tested record to `pkgs/releases.json` and pushes to main with the built-in GitHub token. It runs no downloaded compiler or installer. No App, PR approval or release credentials are needed. Branch rules must allow that push. [GitHub does not trigger another push workflow for that token](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow), so the platform checks run before the push.
 
-If verification or packaging fails, inspect the [workflow run](https://github.com/averagechris/blood-nix/actions/workflows/update.yml). The release stays unavailable. A newer complete release can still be selected. If main advanced, the next run starts from the new commit. Run `just bump --plan` for a read-only preview. It reports the current default and missing releases in ascending order. The workflow selects the last entry when the list is nonempty.
+If verification or packaging fails, the release stays unavailable and other versions still get a turn. Check the [run summary](https://github.com/averagechris/blood-nix/actions/workflows/update.yml) for the selected version. If main advanced, the next run starts from the new commit.
+
+Run `just bump --plan` to list missing releases in ascending order. Use `just bump --next-for-run 4` to preview run 4 using the current list. Both commands are read-only. [GitHub keeps the same run number on a rerun](https://docs.github.com/en/actions/reference/workflows-and-actions/variables). A new run advances the rotation, and a change to the list can change the order.
 
 ### Changing the default
 

@@ -173,6 +173,15 @@ def missing_releases(current: dict[str, Any], published: list[dict[str, Any]], r
     return sorted(missing, key=version_order)
 
 
+def select_release(missing: list[str], run_number: int) -> str:
+    if not missing:
+        return ""
+    if len(missing) == 1 or run_number % 2 == 1:
+        return missing[-1]
+    backfill_turn = run_number // 2 - 1
+    return missing[backfill_turn % (len(missing) - 1)]
+
+
 def parse_checksums(payload: bytes) -> dict[str, str]:
     digests: dict[str, str] = {}
     for number, line in enumerate(payload.decode("utf-8").splitlines(), start=1):
@@ -449,18 +458,23 @@ def bump(pin_path: Path, requested: str | None, *, set_default: bool) -> str:
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="blood-nix-update", description="Pin a Blood release in a blood-nix checkout.")
     parser.add_argument("version", nargs="?", help="release version or tag (default: the latest release)")
-    parser.add_argument("--no-default", action="store_true", help="add the release without making it the default")
-    parser.add_argument("--plan", action="store_true", help="print the pending update plan as JSON without modifying files")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--no-default", action="store_true", help="add the release without making it the default")
+    mode.add_argument("--plan", action="store_true", help="print the pending update plan as JSON without modifying files")
+    mode.add_argument("--next-for-run", type=int, metavar="N", help="print the candidate for workflow run N without modifying files")
     parser.add_argument("--pin", type=Path, help=f"pin file to update (default: {PIN} in this checkout)")
     options = parser.parse_args(argv)
-    if options.plan and options.no_default:
-        parser.error("--no-default cannot be used with --plan")
+    if options.next_for_run is not None and options.next_for_run < 1:
+        parser.error("--next-for-run requires a positive run number")
     try:
         pin_path = options.pin or find_pin(Path.cwd())
-        if options.plan:
+        if options.plan or options.next_for_run is not None:
             current = json.loads(pin_path.read_text(encoding="utf-8"))
             missing = missing_releases(current, published_releases_payload(), options.version)
-            print(json.dumps({"current": current["default"], "missing": missing}))
+            if options.plan:
+                print(json.dumps({"current": current["default"], "missing": missing}))
+            else:
+                print(select_release(missing, options.next_for_run))
         else:
             print(bump(pin_path, options.version, set_default=not options.no_default))
     except (BumpError, OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
