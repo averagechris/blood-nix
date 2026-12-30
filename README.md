@@ -1,6 +1,6 @@
 # blood-nix
 
-Nix packages, modules, templates and an offline builder for [Blood](https://github.com/anomalyco/blood). This fork reviews compiler updates on [averagechris/blood-nix](https://github.com/averagechris/blood-nix).
+Nix packages, modules, templates and an offline builder for [Blood](https://github.com/anomalyco/blood). [This fork](https://github.com/averagechris/blood-nix) automatically adds verified releases. Projects choose when to change compilers.
 
 <p align="center">
   <a href="https://github.com/averagechris/blood-nix/actions/workflows/ci.yml"><img src="https://github.com/averagechris/blood-nix/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
@@ -434,7 +434,9 @@ blood-nix.packages.${system}.blood.override {
 
 ## Update Blood
 
-When enabled, the read-only [update workflow](.github/workflows/update.yml) discovers and verifies releases every six hours. A maintainer [reviews the changes](CONTRIBUTING.md#review-a-compiler-update) and merges a PR. To prepare an update locally, run one of these commands in a checkout.
+The [update workflow](.github/workflows/update.yml) checks every six hours. It adds one verified stable release at a time after testing the compiler and matching skill on all three platforms. A new entry leaves the default compiler, minimum allowed version and existing project locks alone.
+
+Maintainers can [change the default](CONTRIBUTING.md#review-a-compiler-update) separately. To prepare a change locally, run one of these commands in a checkout.
 
 ```sh
 just bump

@@ -74,9 +74,9 @@
   in
     !hasSeed release || !bloodReleases ? ${release.seed.version} || drvPath (release.seedArchive system) == drvPath pinnedSeed.unwrapped.src;
 
-  candidates = lib.filter (release: lib.versionOlder blood.version release.version) (builtins.attrValues bloodReleases);
-  previousReleases = lib.filter (version: lib.versionOlder version blood.version) (builtins.attrNames bloodReleases);
-  latestPrevious = lib.take 1 (lib.sort (left: right: lib.versionOlder right left) previousReleases);
+  newestFirst = lib.sort (left: right: lib.versionOlder right left) (builtins.attrNames bloodReleases);
+  latestPrevious = lib.take 1 (lib.filter (version: lib.versionOlder version blood.version) newestFirst);
+  candidates = lib.take 1 (lib.filter (version: lib.versionOlder blood.version version) newestFirst);
 in
   assert lib.assertMsg (lib.all (version: evaluated.${version}.version == version) (builtins.attrNames evaluated)) "bloodReleases has a key that differs from its package's version";
   assert lib.assertMsg (evaluated.${blood.version} == evaluate blood) "packages.blood differs from its entry in bloodReleases";
@@ -108,9 +108,9 @@ in
           ${bloodReleases.${version}}/bin/blood --version | grep -F "blood ${version} "
         '')
         latestPrevious}
-      ${lib.concatMapStrings (release: ''
-          test -e ${release.tests.packaging}
-          grep -Fxq "${release.version}" ${release.skill}/.version
+      ${lib.concatMapStrings (version: ''
+          test -e ${bloodReleases.${version}.tests.packaging}
+          grep -Fxq "${version}" ${bloodReleases.${version}.skill}/.version
         '')
         candidates}
       touch "$out"

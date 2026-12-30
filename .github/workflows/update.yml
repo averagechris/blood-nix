@@ -8,35 +8,86 @@ on:
 permissions:
   contents: read
 
+concurrency: blood-catalog
+
 jobs:
   verify:
     if: github.repository == 'averagechris/blood-nix' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    outputs:
+      version: ${{ steps.pin.outputs.version }}
+      record: ${{ steps.pin.outputs.record }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
       - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa
-      - name: Discover and verify candidates
+      - name: Verify the newest missing stable release
+        id: pin
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          bump() {
-            echo "just bump $*" | tee -a "$GITHUB_STEP_SUMMARY"
-            nix shell --inputs-from "git+file://$PWD?shallow=1" nixpkgs#just --command just bump "$@"
-          }
-          plan=$(python3 -I -B pkgs/update/bump.py --plan)
-          echo "$plan" | jq .
-          if ! jq -e .ready <<<"$plan" >/dev/null; then
-            echo "Waiting for all release assets" >>"$GITHUB_STEP_SUMMARY"
+          version=$(python3 -I -B pkgs/update/bump.py --plan | jq -r '.missing[-1] // empty')
+          if [[ -z "$version" ]]; then
+            echo "No complete release to add" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          while read -r version; do
-            bump --no-default "$version"
-          done < <(jq -r '.missing[]' <<<"$plan")
-          if jq -e .promote <<<"$plan" >/dev/null; then
-            bump "$(jq -r .target <<<"$plan")"
-          fi
-          git diff -- pkgs/releases.json README.md
+          nix shell --inputs-from "git+file://$PWD?shallow=1" nixpkgs#just --command just bump --no-default "$version"
+          python3 -B -m unittest discover -s tests -p test_bump.py -k RepositoryPinTest
+          record=$(jq -ce --arg v "$version" '.releases[$v]' pkgs/releases.json)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "record=$record" >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: verify
+    if: needs.verify.outputs.version != ''
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, system: x86_64-linux}
+          - {runner: ubuntu-24.04-arm, system: aarch64-linux}
+          - {runner: macos-15, system: aarch64-darwin}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa
+      - name: Test the exact compiler and managed skill
+        env:
+          EXPECTED: ${{ matrix.system }}
+          VERSION: ${{ needs.verify.outputs.version }}
+          RECORD: ${{ needs.verify.outputs.record }}
+        run: |
+          set -euo pipefail
+          test "$(nix config show system)" = "$EXPECTED"
+          python3 -B pkgs/update/stage.py
+          nix shell --inputs-from "git+file://$PWD?shallow=1" nixpkgs#just --command just check-release "$VERSION"
+
+  publish:
+    needs: [verify, test]
+    if: github.repository == 'averagechris/blood-nix' && github.ref == 'refs/heads/main' && needs.test.result == 'success'
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Add one tested release to the original checkout
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+          RECORD: ${{ needs.verify.outputs.record }}
+        run: |
+          set -euo pipefail
+          python3 -B pkgs/update/stage.py
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "chore(pins): add Blood $VERSION" -m "https://github.com/anomalyco/blood/releases/tag/v$VERSION" -- pkgs/releases.json
+      - name: Push only if main has not advanced
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin HEAD:refs/heads/main
