@@ -479,7 +479,7 @@ blood-nix.packages.${system}.blood.override {
 
 ## Update Blood
 
-The [update workflow](.github/workflows/update.yml) checks every six hours. It adds one verified stable release at a time after testing the compiler and matching skill on all three platforms. A new entry leaves the default compiler, minimum allowed version and existing project locks alone.
+The [update workflow](.github/workflows/update.yml) checks every six hours. It alternates between the newest missing release and older gaps so a failed check only holds up that version. It adds one verified stable release at a time after testing the compiler and matching skill on all three platforms. A new entry leaves the default compiler, minimum allowed version and existing project locks alone.
 
 Maintainers can [change the default](CONTRIBUTING.md#review-a-compiler-update) separately. To prepare a change locally, run one of these commands in a checkout.
 
