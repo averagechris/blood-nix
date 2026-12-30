@@ -57,7 +57,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa
-      - name: Test the exact compiler and managed skill
+      - name: Test the exact compiler, grammar and managed skill
         env:
           EXPECTED: ${{ matrix.system }}
           VERSION: ${{ needs.verify.outputs.version }}

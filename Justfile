@@ -68,7 +68,7 @@ check *args:
     nix build "${flags[@]}" "${targets[@]}"
     echo "built ${#targets[@]} checks and packages for $system"
 
-[doc("Test the packaging and managed skill for one release")]
+[doc("Test the compiler, grammar and managed skill for one release")]
 check-release version:
     #!/usr/bin/env bash
     set -euo pipefail

@@ -55,6 +55,10 @@ in
       fi
     }
 
+    test -s ${blood.tree-sitter-blood}/parser
+    test -s ${blood.tree-sitter-blood}/queries/highlights.scm
+    test -s ${blood.tree-sitter-blood}/queries/indents.scm
+
     succeeds blood --version
     grep -Fq "blood ${version} " "$TMPDIR/log"
     succeeds blood-dev --version
