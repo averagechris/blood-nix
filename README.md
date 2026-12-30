@@ -20,17 +20,30 @@ Run Blood without installing it:
 nix run github:averagechris/blood-nix -- --version
 ```
 
-Start a project:
+Start in an empty directory.
 
 ```sh
+git init
 nix flake init -t github:averagechris/blood-nix#app
-nix develop
-blood test
+git add .
+nix flake lock "git+file://$PWD"
+git add flake.lock
+git diff --cached
 ```
 
 The templates are `app` (the default), `lib`, and `workspace`. Each has a `flake.nix`, tests, a dev shell, and an `AGENTS.md` for coding agents.
 
-Add it to a flake:
+New projects use the same nixpkgs revision as the fork. Review the inputs, commit the files and try the project.
+
+```sh
+nix build --no-link "git+file://$PWD"
+nix flake check "git+file://$PWD"
+nix develop "git+file://$PWD" -c blood test
+```
+
+If you use direnv, review `.envrc` and run `direnv allow`. It watches the root manifests and both locks for toolchain and dependency changes.
+
+For an existing flake, keep its nixpkgs pin and have blood-nix follow it.
 
 ```nix
 {
