@@ -2,7 +2,7 @@
   lib,
   callPackage,
   clang,
-  git,
+  gitMinimal,
   mkShellNoCC,
   selectBlood,
   stdenvNoCC,
@@ -58,9 +58,10 @@ in
     // removeAttrs args ["allowOldToolchain" "blood" "lockFile" "seedDeps" "src" "toolchain"]
     // {
       packages =
-        [compiler (compiler.lld or (callPackage ./lld.nix {})) git]
+        [compiler (compiler.lld or (callPackage ./lld.nix {}))]
         ++ lib.optionals stdenvNoCC.hostPlatform.isLinux [clang]
-        ++ packages;
+        ++ packages
+        ++ [gitMinimal];
       shellHook =
         lib.optionalString (bloodDeps != null) ''
           bash ${./seed-package-cache.sh} ${bloodDeps} ${bloodDeps.refusal} ${cacheLayout} || echo "mkDevShell: could not fill Blood's package cache. Run \`blood pkg fetch\`." >&2

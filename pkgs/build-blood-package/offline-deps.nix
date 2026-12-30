@@ -2,7 +2,7 @@
   lib,
   b3sum,
   callPackage,
-  git,
+  gitMinimal,
   runCommand,
   stdenvNoCC,
   fetchGitSource ? callPackage ./fetch-git-source.nix {},
@@ -97,7 +97,7 @@ in
   stdenvNoCC.mkDerivation (removeAttrs args ["allowRefusal" "compiler" "lock" "installLock"]
     // lib.optionalAttrs allowRefusal {outputs = ["out" "refusal"];}
     // {
-      nativeBuildInputs = [compiler b3sum git];
+      nativeBuildInputs = [compiler b3sum gitMinimal];
       installPhase = ''
         runHook preInstall
         export HOME="$TMPDIR/blood-home" BLOOD_PKG_CACHE="$out"

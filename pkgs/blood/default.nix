@@ -4,7 +4,7 @@
   blood-skill,
   callPackage,
   clang,
-  git,
+  gitMinimal,
   lld,
   release,
   runtimeShell,
@@ -16,7 +16,7 @@
   inherit (stdenvNoCC.hostPlatform) isDarwin isLinux;
   cc = callPackage ./cc.nix {inherit clang;};
   linker = callPackage ../lld.nix {inherit lld;};
-  fallbackPath = lib.makeBinPath ([git linker] ++ lib.optionals isLinux [cc]);
+  fallbackPath = lib.makeBinPath ([gitMinimal linker] ++ lib.optionals isLinux [cc]);
   unwrapped = callPackage ./unwrapped.nix {inherit blood-skill fallbackPath release;};
   defaultCC = "${cc}/bin/clang";
   defaultSDK = lib.optionalString isDarwin apple-sdk.sdkroot;
@@ -48,7 +48,7 @@ in
           --replace-fail '@selfUpdate@' '${selfUpdate}' \
           --replace-fail '@updateHint@' ${lib.escapeShellArg (lib.escapeShellArg updateHint)} \
           --replace-fail '@fallbackPath@' '${fallbackPath}' \
-          --replace-fail '@git@' '${git}/bin/git' \
+          --replace-fail '@git@' '${gitMinimal}/bin/git' \
           --replace-fail '@defaultCC@' '${defaultCC}' \
           --replace-fail '@defaultSDK@' '${defaultSDK}' \
           --replace-fail '@wasmCC@' '${wasmCC}' \
