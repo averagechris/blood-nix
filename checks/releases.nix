@@ -104,6 +104,12 @@ in
   })) "tests.source evaluates for a release whose seed lacks ${system}";
     runCommand "blood-releases-check" {} ''
       export HOME="$TMPDIR" BLOOD_OFFLINE=1
+      versions=${self.apps.${system}.versions.program}
+      "$versions" > report
+      grep -Fq "Default: ${blood.version}" report
+      "$versions" ${lib.head newestFirst} | grep -Fq "newest version"
+      "$versions" ${lib.last newestFirst} | grep -F "v${lib.head newestFirst}/UPGRADE.md" > /dev/null
+      if "$versions" unknown; then exit 1; fi
       ${lib.concatMapStrings (version: ''
           ${bloodReleases.${version}}/bin/blood --version | grep -F "blood ${version} "
         '')

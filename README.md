@@ -1,6 +1,6 @@
 # blood-nix
 
-Nix packages, modules, templates and an offline builder for [Blood](https://github.com/anomalyco/blood). [This fork](https://github.com/averagechris/blood-nix) automatically adds verified releases. Projects choose when to change compilers.
+Nix packages, modules, templates and an offline builder for [Blood](https://github.com/anomalyco/blood). [This fork](https://github.com/averagechris/blood-nix) automatically adds verified releases. Projects choose [when to change compilers](#upgrade-a-project).
 
 <p align="center">
   <a href="https://github.com/averagechris/blood-nix/actions/workflows/ci.yml"><img src="https://github.com/averagechris/blood-nix/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
@@ -56,7 +56,51 @@ For an existing flake, keep its nixpkgs pin and have blood-nix follow it.
 
 The first lock resolves this fork's `main`. Review and commit `flake.lock` before entering the shell. For a specific revision, append `/<commit>` to the input URL. Update with `nix flake update blood-nix` and review the lock diff.
 
-### Without flakes
+## Upgrade a project
+
+**Adding a version to this fork leaves your project alone.** Your `flake.lock` records which versions are available. Your [project settings](#compiler-version) choose which one runs.
+
+### See what changed
+
+Check your current compiler. Pass its version as `X.Y.Z` to list newer releases without editing the project.
+
+```sh
+nix develop "git+file://$PWD" -c blood --version
+nix run github:averagechris/blood-nix#versions -- X.Y.Z
+```
+
+The report lists each newer version available in this fork. If a version is missing or a migration guide or API diff link doesn't work, check [Blood's release history](https://github.com/anomalyco/blood/releases). Those files are optional.
+
+Read the notes for each release you cross. Look for renamed packages, changed permissions and removed APIs. Check the new skill instructions before enabling them. Skip upstream `blood update` and installation commands.
+
+### Try a version
+
+Start on a clean branch. Refresh the available versions, then check the fork revision and any nixpkgs changes before entering the shell. If the input URL contains a commit, update that URL too.
+
+```sh
+nix flake update blood-nix
+git diff -- flake.lock
+```
+
+Replace `X.Y.Z` with the version you want. The templates use the project manifest. If your flake passes `toolchain` or a compiler directly, update that override instead. Reopen the shell after changing the version.
+
+```sh
+nix develop "git+file://$PWD" -c blood toolchain use X.Y.Z
+nix develop "git+file://$PWD" -c blood --version
+```
+
+The development shell selects the matching Blood skill. The fork's `blood-ui`, editor plugins and Tree-sitter grammar still follow the fork's default compiler. If you use them, check your UI build and editor support with the new compiler.
+
+If `package.lock` includes Blood's own packages, update them with `nix develop "git+file://$PWD" -c blood pkg update`. This can fetch packages and move other dependencies. Inspect the lock diff, apply any code migrations, and run the checks.
+
+```sh
+nix flake check "git+file://$PWD"
+nix build --no-link "git+file://$PWD"
+```
+
+Commit the manifest, locks and code changes together. To roll back, revert that commit and reopen the shell. A project with no version selection follows the fork's default when you refresh its lock.
+
+## Without flakes
 
 `default.nix` gives you the same packages and builders with your own nixpkgs:
 
@@ -101,6 +145,7 @@ There is no binary cache to add or trust. On Linux, Nix patches the released com
 | `packages.<system>.blood-zed` | Zed extension with a WebAssembly Tree-sitter grammar and the language server |
 | `packages.<system>.blood-ui` | Libraries for programs that use Blood's [`ui`](#native-ui) package |
 | `packages.<system>.tree-sitter-blood` | Compiled grammar in `parser`, with `queries/*.scm` |
+| `apps.<system>.versions` | Available compilers and migration links from a given version, or from the default |
 | `packages.<system>.update`, `apps.<system>.update` | `blood-nix-update`, which verifies and pins a release in a checkout of this repository |
 | `legacyPackages.<system>.blood_0_0_26` | One pinned Blood release. Every release in `pkgs/releases.json` has such an attribute. |
 | `legacyPackages.<system>.bloodReleases` | The same packages by version, such as `bloodReleases."0.0.26"` |

@@ -30,11 +30,22 @@
         program = lib.getExe package;
         meta = {inherit (package.meta) description;};
       };
+      pins = lib.importJSON ./pkgs/releases.json;
       packages = self.packages.${pkgs.stdenv.hostPlatform.system};
     in {
       default = app packages.blood;
       blood = app packages.blood;
       update = app packages.update;
+      versions = app (pkgs.writeShellApplication {
+        name = "blood-versions";
+        meta.description = "List Blood releases and show migration links from a given version";
+        runtimeEnv = {
+          BLOOD_DEFAULT = pins.default;
+          BLOOD_MINIMUM = pins.oldestPin;
+          BLOOD_VERSIONS = lib.concatStringsSep " " (lib.sort lib.versionOlder (builtins.attrNames pins.releases));
+        };
+        text = builtins.readFile ./pkgs/versions.sh;
+      });
     });
 
     lib = forAllSystems (pkgs: {
