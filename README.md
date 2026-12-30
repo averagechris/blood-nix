@@ -125,6 +125,8 @@ blood-nix.lib.${system}.buildBloodPackage {
 }
 ```
 
+The templates use `src = blood-nix.lib.${system}.projectSource ./.;`. This skips five files at the project root so edits to `AGENTS.md`, `.envrc`, `.gitignore`, `flake.nix` or `flake.lock` alone need no recompilation. Changes to the resolved compiler or build arguments still count. The filter keeps `package.lock`, workspace members, tests, C files and assets. Use `src = ./.;` if the program reads any of the five files.
+
 This builds the `entry` from `package.blood` in release mode, runs `blood check` and `blood test`, and installs `$out/bin/app`.
 
 <details>
