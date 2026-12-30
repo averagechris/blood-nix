@@ -9,12 +9,14 @@
 
   outputsOf = path: let
     template = import (path + "/flake.nix");
-    outputs = assert lib.assertMsg (template.inputs.blood-nix.url == "github:averagechris/blood-nix") "wrong blood-nix input in ${toString path}";
-      template.outputs {
-        inherit nixpkgs;
-        self = outputs;
-        blood-nix = self;
-      };
+    outputs =
+      assert lib.assertMsg (template.inputs.blood-nix.url == "github:averagechris/blood-nix") "wrong blood-nix input in ${toString path}";
+      assert lib.assertMsg (template.inputs.nixpkgs.follows == "blood-nix/nixpkgs") "unexpected nixpkgs in ${toString path}";
+        template.outputs {
+          inherit nixpkgs;
+          self = outputs;
+          blood-nix = self;
+        };
   in
     outputs;
 
@@ -27,7 +29,8 @@ in
     test "$(${lib.getExe packages.workspace})" = "hello, workspace"
     cmp ${packages.lib}/share/blood/greeting/lib.blood ${self.templates.lib.path}/lib.blood
     for template in ${self.templates.app.path} ${self.templates.lib.path} ${self.templates.workspace.path}; do
-      test "$(cat "$template/.envrc")" = "use flake"
+      grep -Fxq 'watch_file flake.nix flake.lock workspace.blood package.blood package.lock' "$template/.envrc"
+      grep -Fxq 'use flake "git+file://$PWD"' "$template/.envrc"
       grep -Fq 'mkDevShell {src = ./.;}' "$template/flake.nix"
       for instruction in '$BLOOD_NIX_SKILL/SKILL.md' 'nix develop' 'blood check' 'blood test' 'nix flake check' 'nix build --no-link' package.lock; do
         grep -Fq "$instruction" "$template/AGENTS.md"

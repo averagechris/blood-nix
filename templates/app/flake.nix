@@ -1,13 +1,8 @@
 {
   description = "Blood program";
 
-  inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    blood-nix = {
-      url = "github:averagechris/blood-nix";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-  };
+  inputs.blood-nix.url = "github:averagechris/blood-nix";
+  inputs.nixpkgs.follows = "blood-nix/nixpkgs";
 
   outputs = {
     self,
