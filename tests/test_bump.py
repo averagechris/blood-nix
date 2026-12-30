@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import base64
 import contextlib
-from datetime import datetime, timedelta, timezone
 import hashlib
 import http.client
 import importlib.util
@@ -540,35 +539,24 @@ class CommandTest(unittest.TestCase):
         before = self.pin.read_bytes()
         status, output, _ = self.run_command("--plan")
         self.assertEqual(status, 0)
-        self.assertEqual(
-            json.loads(output),
-            {
-                "ready": True,
-                "current": "1.2.2",
-                "target": VERSION,
-                "missing": [],
-                "promote": True,
-                "overdue": [{"version": VERSION, "publishedAt": "2020-01-01T00:00:00+00:00"}],
-            },
-        )
+        self.assertEqual(json.loads(output), {"current": "1.2.2", "missing": [VERSION]})
         self.assertEqual(self.pin.read_bytes(), before)
 
-    def test_plan_paginates_releases_to_find_overdue_releases_past_page_one(self) -> None:
+    def test_plan_paginates_releases_to_find_missing_releases_past_page_one(self) -> None:
         pinned_versions = [f"1.2.{patch}" for patch in range(102, 2, -1)]
         self.pin.write_text(
             bump.render({"default": "1.2.102", "oldestPin": "1.2.0", "releases": dict.fromkeys(pinned_versions, OLD_RELEASE)}),
             encoding="utf-8",
         )
-        page_one = [PlanUpdatesTest.release(version, age=timedelta(days=5)) for version in pinned_versions]
-        overdue = PlanUpdatesTest.release("1.2.1", age=timedelta(days=5))
+        page_one = [PlanUpdatesTest.release(version) for version in pinned_versions]
+        backfill = PlanUpdatesTest.release("1.2.1")
         self.responses["https://api.github.com/repos/anomalyco/blood/releases/latest"] = json.dumps(page_one[0]).encode()
         self.responses["https://api.github.com/repos/anomalyco/blood/releases?per_page=100&page=1"] = json.dumps(page_one).encode()
-        self.responses["https://api.github.com/repos/anomalyco/blood/releases?per_page=100&page=2"] = json.dumps([overdue]).encode()
+        self.responses["https://api.github.com/repos/anomalyco/blood/releases?per_page=100&page=2"] = json.dumps([backfill]).encode()
         status, output, _ = self.run_command("--plan")
         self.assertEqual(status, 0)
         plan = json.loads(output)
         self.assertEqual(plan["missing"], ["1.2.1"])
-        self.assertEqual([entry["version"] for entry in plan["overdue"]], ["1.2.1"])
         self.assertIn("https://api.github.com/repos/anomalyco/blood/releases?per_page=100&page=2", self.requests)
 
     def test_refuses_to_plan_without_changing_the_default(self) -> None:
@@ -771,23 +759,18 @@ class RepositoryPinTest(unittest.TestCase):
 
 
 class PlanUpdatesTest(unittest.TestCase):
-    NOW = datetime(2026, 12, 25, 12, tzinfo=timezone.utc)
-
-    @classmethod
+    @staticmethod
     def release(
-        cls,
         version: str,
         *,
         draft: bool = False,
         prerelease: bool = False,
         missing_asset: str | None = None,
-        age: timedelta = timedelta(hours=1),
     ) -> dict[str, object]:
         return {
             "tag_name": f"v{version}",
             "draft": draft,
             "prerelease": prerelease,
-            "published_at": None if draft else (cls.NOW - age).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "assets": [{"name": name} for name in sorted(bump.required_assets(version)) if name != missing_asset],
         }
 
@@ -795,106 +778,37 @@ class PlanUpdatesTest(unittest.TestCase):
     def pins(default: str, *others: str) -> dict[str, object]:
         return {"default": default, "oldestPin": "0.0.20", "releases": dict.fromkeys((*others, default), OLD_RELEASE)}
 
-    def overdue(
-        self,
-        current: dict[str, object],
-        published: list[dict[str, object]],
-        *,
-        requested: str | None = None,
-    ) -> list[str]:
-        latest = None if requested else published[0]
-        return [release["version"] for release in bump.plan_updates(current, published, latest, requested, self.NOW)["overdue"]]
-
-    def test_reconciles_missed_intermediate_releases_before_latest(self) -> None:
+    def test_automatic_additions_skip_incomplete_and_nonstable_releases(self):
+        pins = self.pins("0.0.20")
         published = [
-            self.release("0.0.22"),
-            self.release("0.0.21"),
-            self.release("0.0.20"),
+            self.release("0.0.30", draft=True),
+            self.release("0.0.29", prerelease=True),
+            self.release("0.0.28-rc.1"),
+            self.release("0.0.27", missing_asset=bump.CHECKSUMS),
+            self.release("0.0.021"),
             self.release("0.0.19"),
-            self.release("0.0.23-rc.1", prerelease=True),
-            self.release("0.0.24", draft=True),
+            self.release("0.0.20"),
+            self.release("0.0.21"),
+            self.release("0.0.22"),
         ]
-        plan = bump.plan_updates(self.pins("0.0.20"), published, published[0], None, self.NOW)
-        self.assertEqual(
-            plan,
-            {"ready": True, "current": "0.0.20", "target": "0.0.22", "missing": ["0.0.21"], "promote": True, "overdue": []},
-        )
+        self.assertEqual(bump.missing_releases(pins, published), ["0.0.21", "0.0.22"])
+        self.assertEqual(bump.missing_releases(pins, published, "v0.0.21"), ["0.0.21"])
+        first = bump.stage(pins, "0.0.22", {"commit": "a" * 40})
+        self.assertEqual(bump.missing_releases(first, published), ["0.0.21"])
+        second = bump.stage(first, "0.0.21", {"commit": "b" * 40})
+        self.assertEqual(bump.missing_releases(second, published), [])
+        self.assertEqual(list(second["releases"]), ["0.0.20", "0.0.21", "0.0.22"])
+        self.assertEqual(second["default"], pins["default"])
+        self.assertEqual(second["oldestPin"], pins["oldestPin"])
+        self.assertEqual(second["releases"]["0.0.20"], OLD_RELEASE)
 
-    def test_reconciles_missed_release_even_when_latest_is_already_default(self) -> None:
-        published = [self.release("0.0.22"), self.release("0.0.21"), self.release("0.0.20")]
-        plan = bump.plan_updates(self.pins("0.0.22", "0.0.20"), published, published[0], None, self.NOW)
-        self.assertEqual(
-            plan,
-            {"ready": True, "current": "0.0.22", "target": "0.0.22", "missing": ["0.0.21"], "promote": False, "overdue": []},
-        )
-
-    def test_waits_when_latest_release_assets_are_incomplete(self) -> None:
-        incomplete = self.release("0.0.22", missing_asset=bump.CHECKSUMS)
-        published = [incomplete, self.release("0.0.21"), self.release("0.0.20")]
-        plan = bump.plan_updates(self.pins("0.0.21"), published, incomplete, None, self.NOW)
-        self.assertEqual(
-            plan,
-            {"ready": False, "current": "0.0.21", "target": "0.0.22", "missing": [], "promote": False, "overdue": []},
-        )
-
-    def test_requested_version_limits_backfill_to_older_releases(self) -> None:
-        published = [self.release("0.0.23"), self.release("0.0.22"), self.release("0.0.21"), self.release("0.0.20")]
-        plan = bump.plan_updates(self.pins("0.0.20"), published, None, "v0.0.22", self.NOW)
-        self.assertEqual(
-            plan,
-            {"ready": True, "current": "0.0.20", "target": "0.0.22", "missing": ["0.0.21"], "promote": True, "overdue": []},
-        )
-
-    def test_needs_a_requested_version_or_the_latest_release(self) -> None:
-        with self.assertRaisesRegex(bump.BumpError, "needs a requested version or the latest GitHub release"):
-            bump.plan_updates(self.pins("0.0.20"), [], None, None, self.NOW)
-
-    def test_a_release_is_overdue_only_after_24_hours(self) -> None:
-        day = timedelta(hours=24)
-        for age, expected in ((day, []), (day + timedelta(seconds=1), ["0.0.21"])):
-            with self.subTest(age=age):
-                self.assertEqual(self.overdue(self.pins("0.0.20"), [self.release("0.0.21", age=age)]), expected)
-
-    def test_a_newer_release_does_not_restart_the_clock(self) -> None:
-        published = [self.release("0.0.22"), self.release("0.0.21", age=timedelta(hours=30))]
-        self.assertEqual(self.overdue(self.pins("0.0.20"), published), ["0.0.21"])
-        self.assertEqual(self.overdue(self.pins("0.0.20", "0.0.21"), published), ["0.0.21"])
-        incomplete = self.release("0.0.22", missing_asset=bump.CHECKSUMS)
-        self.assertEqual(self.overdue(self.pins("0.0.20"), [incomplete, published[1]]), ["0.0.21"])
-
-    def test_reports_when_each_overdue_release_came_out(self) -> None:
-        published = [self.release("0.0.22", age=timedelta(days=2)), self.release("0.0.21", age=timedelta(days=3))]
-        self.assertEqual(
-            bump.plan_updates(self.pins("0.0.20"), published, published[0], None, self.NOW)["overdue"],
-            [
-                {"version": "0.0.21", "publishedAt": "2026-12-22T12:00:00+00:00"},
-                {"version": "0.0.22", "publishedAt": "2026-12-23T12:00:00+00:00"},
-            ],
-        )
-
-    def test_nothing_is_overdue_when_the_updater_has_nothing_left_to_do(self) -> None:
-        old = timedelta(days=9)
-        incomplete = self.release("0.0.22", missing_asset=bump.CHECKSUMS, age=old)
-        ignored = [self.release("0.0.23-rc.1", prerelease=True, age=old), self.release("0.0.19", age=old)]
-        for case, current, published in (
-            ("current", self.pins("0.0.21"), [self.release("0.0.21", age=old), *ignored]),
-            ("incomplete assets", self.pins("0.0.21"), [incomplete, self.release("0.0.21", age=old)]),
-            ("pinned but never marked latest", self.pins("0.0.21", "0.0.22"), [self.release("0.0.21", age=old), self.release("0.0.22", age=old)]),
-        ):
-            with self.subTest(case):
-                self.assertEqual(self.overdue(current, published), [])
-
-    def test_a_requested_rollback_is_not_overdue(self) -> None:
-        old = timedelta(days=9)
-        published = [self.release(version, age=old) for version in ("0.0.23", "0.0.22", "0.0.21")]
-        self.assertEqual(self.overdue(self.pins("0.0.22", "0.0.21"), published, requested="0.0.21"), [])
-        self.assertEqual(self.overdue(self.pins("0.0.22", "0.0.21"), published, requested="0.0.23"), ["0.0.23"])
-
-    def test_refuses_a_release_without_a_publication_time(self) -> None:
-        for published_at in (None, "", "yesterday", "2026-12-25T12:00:00"):
-            release = {**self.release("0.0.21"), "published_at": published_at}
-            with self.subTest(published_at), self.assertRaisesRegex(bump.BumpError, "v0.0.21 has no usable published_at"):
-                self.overdue(self.pins("0.0.20"), [release])
+    def test_automatic_additions_cannot_replace_or_alias_a_pin(self):
+        pins = self.pins("0.0.20")
+        for version in ("0.0.19", "0.0.20", "0.0.21-rc.1", "0.0.21\ninvalid"):
+            with self.subTest(version=version), self.assertRaises(bump.BumpError):
+                bump.stage(pins, version, {"commit": "a" * 40})
+        with self.assertRaises(bump.BumpError):
+            bump.stage(pins, "0.0.21", OLD_RELEASE)
 
 
 if __name__ == "__main__":

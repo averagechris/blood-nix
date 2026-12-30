@@ -85,11 +85,21 @@ Each entry holds what the updater verified:
 
 `project-selector` compares the compiler that blood-nix chooses with the one that Blood itself would run for the same manifest.
 
-The `releases` check evaluates every release and runs the newest one older than the default. For each pin newer than the default it runs the packaging tests and checks the managed skill version. It also evaluates `tests.source` for every release that pins a seed for the system, and fails if `tests.source` evaluates without one.
+The `releases` check evaluates every release and runs the newest one older than the default. It runs packaging tests and checks the managed skill version for the newest pin above the default. The scheduled workflow tests each new entry before adding it, including backfills. It also evaluates `tests.source` for every release that pins a seed for the system, and fails if `tests.source` evaluates without one.
 
 ## Review a compiler update
 
-When enabled, the read-only Update Blood workflow checks for releases every six hours. It verifies each candidate and prints the proposed diff. It has no publishing or merge step. To prepare a PR, start a branch from this fork's main, run the reported `just bump` commands and inspect the diff.
+### Automatic additions
+
+Every six hours [Update Blood](.github/workflows/update.yml) picks the newest missing stable release at or above the security floor with all three archives and checksums. It catches up on older gaps on later runs. The read-only job runs `just bump --no-default VERSION` and the repository pin tests. A separate job runs `just check-release VERSION` on each supported platform using that same record. It checks archive hashes through Nix, exercises the compiler and wrapper, and checks that the managed skill builds and reports the right version.
+
+Only the final job can write. It starts from the original commit on `averagechris/blood-nix`, adds the tested record to `pkgs/releases.json` and pushes to main with the built-in GitHub token. It runs no downloaded compiler or installer. No App, PR approval or release credentials are needed. Branch rules must allow that push. [GitHub does not trigger another push workflow for that token](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow), so the platform checks run before the push.
+
+If verification or packaging fails, inspect the [workflow run](https://github.com/averagechris/blood-nix/actions/workflows/update.yml). The release stays unavailable. A newer complete release can still be selected. If main advanced, the next run starts from the new commit. Run `just bump --plan` for a read-only preview. It reports the current default and missing releases in ascending order. The workflow selects the last entry when the list is nonempty.
+
+### Changing the default
+
+The automation never promotes a release or changes the security floor. To change those defaults, run `just bump VERSION` on a branch and review the diff.
 
 1. Check the release notes, source commit, archive hashes, seed and security floor. Keep older entries intact.
 2. Run `just upstream-diff` to compare assets, editors, libraries and CLI flags. Review the changes to the bundled skill separately. For each version, get its directory with `nix build --no-link --print-out-paths "git+file://$PWD#legacyPackages.$(nix config show system).bloodReleases.\"$version\".rawSkill"` and compare the directories with `diff -ru`.

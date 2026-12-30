@@ -3,7 +3,6 @@ from __future__ import annotations
 import argparse
 import base64
 from collections.abc import Callable
-from datetime import datetime, timedelta, timezone
 import hashlib
 import http.client
 import json
@@ -28,8 +27,8 @@ DISPATCH = Path("compiler/drive_core/toolchain/dispatch.blood")
 SEED = Path(".github/release/seed.json")
 ATTEMPTS = 4
 RELEASES_PER_PAGE = 100
-OVERDUE_AFTER = timedelta(hours=24)
 RETRYABLE_STATUSES = frozenset({408, 429, 500, 502, 503, 504})
+STABLE = re.compile(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}")
 VERSION = re.compile(r"\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*)?", re.ASCII)
 README_ATTRIBUTE = re.compile(r"\bblood_\d+_\d+_\d+(?:_[0-9A-Za-z_]+)?\b", re.ASCII)
 README_RELEASE_KEY = re.compile(r'(?<=bloodReleases\.")' + VERSION.pattern + r'(?=")', re.ASCII)
@@ -157,67 +156,21 @@ def published_releases_payload() -> list[dict[str, Any]]:
         page += 1
 
 
-def publication_time(release: dict[str, Any]) -> datetime:
-    published_at = release.get("published_at")
-    try:
-        return datetime.strptime(published_at, "%Y-%m-%dT%H:%M:%S%z")
-    except (TypeError, ValueError) as error:
-        raise BumpError(f"the GitHub release {release.get('tag_name')} has no usable published_at: {published_at!r}") from error
-
-
-def eligible_releases(published: list[dict[str, Any]]) -> dict[str, datetime]:
-    eligible: dict[str, datetime] = {}
-    for entry in published:
-        if entry.get("draft") or entry.get("prerelease"):
-            continue
-        tag = entry.get("tag_name")
-        if not isinstance(tag, str):
-            continue
-        version = tag.removeprefix("v")
-        if VERSION.fullmatch(version) and has_required_assets(entry, version):
-            eligible[version] = publication_time(entry)
-    return eligible
-
-
-def plan_updates(
-    current: dict[str, Any],
-    published: list[dict[str, Any]],
-    latest: dict[str, Any] | None,
-    requested: str | None,
-    now: datetime,
-) -> dict[str, object]:
-    if requested is not None:
-        target = parse_version(requested)
-        ready = True
-    elif latest is None:
-        raise BumpError("a plan needs a requested version or the latest GitHub release")
-    else:
-        target = parse_version(latest["tag_name"])
-        ready = has_required_assets(latest, target)
+def missing_releases(current: dict[str, Any], published: list[dict[str, Any]], requested: str | None = None) -> list[str]:
     floor = version_order(current["oldestPin"])
-    default_key = version_order(current["default"])
-    target_key = version_order(target)
-    eligible = eligible_releases(published)
-    unpinned = {
-        version
-        for version in eligible
-        if version not in current["releases"]
-        and version_order(version) >= floor
-        and (requested is None or version_order(version) <= target_key)
-    }
-    newer_than_default = {version for version in eligible if default_key < version_order(version) <= target_key}
-    return {
-        "ready": ready,
-        "current": current["default"],
-        "target": target,
-        "missing": sorted(unpinned - {target}, key=version_order) if ready else [],
-        "promote": ready and target != current["default"],
-        "overdue": [
-            {"version": version, "publishedAt": eligible[version].isoformat()}
-            for version in sorted(unpinned | newer_than_default, key=version_order)
-            if now - eligible[version] > OVERDUE_AFTER
-        ],
-    }
+    limit = version_order(parse_version(requested)) if requested else None
+    missing = set()
+    for entry in published:
+        tag = entry.get("tag_name")
+        if entry.get("draft") or entry.get("prerelease") or not isinstance(tag, str) or not tag.startswith("v"):
+            continue
+        version = tag[1:]
+        if not STABLE.fullmatch(version) or version in current["releases"]:
+            continue
+        order = version_order(version)
+        if order >= floor and (limit is None or order <= limit) and has_required_assets(entry, version):
+            missing.add(version)
+    return sorted(missing, key=version_order)
 
 
 def parse_checksums(payload: bytes) -> dict[str, str]:
@@ -422,6 +375,29 @@ def readme_for_pin(pin_path: Path) -> Path | None:
     return None
 
 
+def merge_release(current: dict[str, Any], version: str, release: dict[str, Any]) -> dict[str, Any]:
+    pinned = current["releases"].get(version, release)
+    changed = sorted(key for key in {**pinned, **release} if pinned.get(key) != release.get(key))
+    if changed:
+        raise BumpError(f"{PIN} already pins v{version} with another {', '.join(changed)}; a published release must not change")
+
+    releases = {**current["releases"], version: release}
+    return {
+        "default": current["default"],
+        "oldestPin": current["oldestPin"],
+        "releases": {key: releases[key] for key in sorted(releases, key=version_order)},
+    }
+
+
+def stage(current: dict[str, Any], version: str, record: dict[str, Any]) -> dict[str, Any]:
+    if not STABLE.fullmatch(version) or version_order(version) < version_order(current["oldestPin"]):
+        raise BumpError("expected a stable release at or above the security floor")
+    releases = current["releases"]
+    if version in releases or any(previous["commit"] == record["commit"] for previous in releases.values()):
+        raise BumpError("version or commit already pinned")
+    return merge_release(current, version, record)
+
+
 def bump(pin_path: Path, requested: str | None, *, set_default: bool) -> str:
     text = pin_path.read_text(encoding="utf-8")
     current = json.loads(text)
@@ -443,17 +419,7 @@ def bump(pin_path: Path, requested: str | None, *, set_default: bool) -> str:
     if seed is not None:
         release["seed"] = seed
 
-    pinned = current["releases"].get(version, release)
-    changed = sorted(key for key in {**pinned, **release} if pinned.get(key) != release.get(key))
-    if changed:
-        raise BumpError(f"{pin_path} already pins v{version} with another {', '.join(changed)}; a published release must not change")
-
-    releases = {**current["releases"], version: release}
-    updated = {
-        "default": current["default"],
-        "oldestPin": current["oldestPin"],
-        "releases": {key: releases[key] for key in sorted(releases, key=version_order)},
-    }
+    updated = merge_release(current, version, release)
     if set_default:
         updated["default"] = version
         updated["oldestPin"] = parse_oldest_pin((source.path / DISPATCH).read_text(encoding="utf-8"))
@@ -493,9 +459,8 @@ def main(argv: list[str]) -> int:
         pin_path = options.pin or find_pin(Path.cwd())
         if options.plan:
             current = json.loads(pin_path.read_text(encoding="utf-8"))
-            latest = None if options.version else latest_release_payload()
-            published = published_releases_payload()
-            print(json.dumps(plan_updates(current, published, latest, options.version, datetime.now(timezone.utc))))
+            missing = missing_releases(current, published_releases_payload(), options.version)
+            print(json.dumps({"current": current["default"], "missing": missing}))
         else:
             print(bump(pin_path, options.version, set_default=not options.no_default))
     except (BumpError, OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:

@@ -68,6 +68,16 @@ check *args:
     nix build "${flags[@]}" "${targets[@]}"
     echo "built ${#targets[@]} checks and packages for $system"
 
+[doc("Test the packaging and managed skill for one release")]
+check-release version:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    system=$(nix config show system)
+    compiler="{{ flake }}#legacyPackages.$system.bloodReleases.\"${1#v}\""
+    nix build --no-link "$compiler.tests.packaging"
+    skill=$(nix build --no-link --print-out-paths "$compiler.skill")
+    grep -Fxq "${1#v}" "$skill/.version"
+
 [doc("Rebuild a pinned release from source, about 30 minutes and 9 GiB of RAM (default: the default release)")]
 verify-source version="":
     #!/usr/bin/env bash
