@@ -1,8 +1,7 @@
 name: Verify source
 
 on:
-  push:
-    branches: [main]
+  pull_request:
     paths: ["pkgs/releases.json"]
   workflow_dispatch:
     inputs:
@@ -60,33 +59,3 @@ jobs:
         run: |
           set -euo pipefail
           nix shell --inputs-from "git+file://$PWD?shallow=1" nixpkgs#just --command just verify-source "$VERSION" | tee -a "$GITHUB_STEP_SUMMARY"
-
-  notify:
-    name: Report the failure
-    needs: verify
-    if: failure()
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      issues: write
-    concurrency:
-      group: ${{ github.workflow }}-notify
-      cancel-in-progress: false
-    steps:
-      - name: Open an issue or comment on the open one
-        env:
-          GH_REPO: ${{ github.repository }}
-          GH_TOKEN: ${{ github.token }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          TITLE: Blood could not be verified against its source
-          VERSION: ${{ inputs.version }}
-        run: |
-          set -euo pipefail
-          report="Rebuilding ${VERSION:-the default release} at $GITHUB_SHA failed on at least one system: $RUN_URL"
-          issue=$(gh api --method GET --paginate "repos/$GH_REPO/issues" -f state=open -f creator='github-actions[bot]' -F per_page=100 |
-            jq --raw-output --slurp --arg title "$TITLE" 'add | map(select(.title == $title and .pull_request == null)) | .[0].number // empty')
-          if [ -n "$issue" ]; then
-            gh issue comment "$issue" --body "$report"
-          else
-            gh issue create --title "$TITLE" --body "$report"
-          fi

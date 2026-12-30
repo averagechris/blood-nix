@@ -21,7 +21,6 @@ Run `git add -N <file>` on new files, because Nix ignores files that Git does no
 | `just test` | Runs the unit tests (`--verbose` lists each one) |
 | `just check` | Evaluates every system, then builds this system's checks and packages (`--verbose` streams logs) |
 | `just ci` | Runs all of the above except `just fmt` |
-| `just check-platform` | Builds the packages and the checks that depend on the platform. CI runs it on each system, with `--all-systems` on `x86_64-linux`. |
 | `just verify-source` | [Rebuilds the default release from source](README.md#rebuild-a-release-from-source) in about 30 minutes. `just ci` only evaluates it. Pass a version to rebuild another release. |
 | `just upstream-diff` | Prints what the default release ships that the one pinned before it does not, and the reverse. Pass a version, and then an older one, to compare other releases. It needs `gh auth login` or `GH_TOKEN`. |
 
@@ -56,11 +55,10 @@ Run `git add -N <file>` on new files, because Nix ignores files that Git does no
 | `modules/` | `system.nix` for NixOS and nix-darwin, and `home-manager.nix` |
 | `templates/` | The `app`, `lib` and `workspace` flake templates |
 | `pkgs/update/bump.py` | `blood-nix-update`, which `just bump` and the update workflow run |
-| `pkgs/update/release.py` | Dates `CHANGELOG.md` and plans the tag for the [Release workflow](#release-blood-nix) |
 | `checks/source.nix`, `checks/verify_source.py` | `tests.source`, which `just verify-source` builds |
 | `checks/source_check_plan.py` | Decides whether the Verify source workflow can rebuild a release on a system |
 | `checks/upstream_diff.py` | Chooses the releases that `just upstream-diff` compares and writes its report |
-| `checks/` | Nix checks, the comment scanner and the lint tools CI downloads |
+| `checks/` | Nix checks, the comment scanner and the pinned CI shell |
 | `tests/` | Unit tests for the Python scripts, which `just test` runs |
 
 ## Pin a release
@@ -89,37 +87,17 @@ Each entry holds what the updater verified:
 
 The `releases` check evaluates every release, but it runs only the newest one that is older than the default. It also evaluates `tests.source` for every release that pins a seed for the system, and fails if `tests.source` evaluates without one.
 
-When a new default release reaches `main`, the Upstream changes workflow compares it with the default it replaced. It opens an issue only if one of these changed:
+## Review a compiler update
 
-- Files and directories in `editors/`, except tests and Markdown
-- The names of the release's assets. `platforms` can't show a new one, because the updater pins a fixed list.
-- Executables in the `x86_64-linux` archive, outside `std-store/`
-- `libs` in each `package.blood` under `pkg/`
-- The `--emit` kinds and `--target` names of `blood build`, and the flags that its usage lists as alternatives to `--emit`
+When enabled, the read-only Update Blood workflow checks for releases every six hours. It verifies each candidate and prints the proposed diff. It has no publishing or merge step. To prepare a PR, start a branch from this fork's main, run the reported `just bump` commands and inspect the diff.
 
-The comparison fails if it can't read one of them, and the workflow then opens the issue with a link to the failed run.
-
-## Release blood-nix
-
-The [Release](.github/workflows/release.yml) workflow makes every release from `CHANGELOG.md`:
-
-| Version | How it starts |
-|---|---|
-| Minor, such as `0.5.0` | The default Blood release on `main` is newer than the one in the latest tag, and Verify source passed for it. The workflow opens a pull request that moves the `Unreleased` changes under a dated heading, and it merges once CI passes. |
-| Patch, such as `0.5.1` | You open a pull request that adds a heading like `## 0.5.1 - 2027-01-31` below `## Unreleased`. |
-
-When a new dated heading reaches `main`, the workflow tags that commit and creates the GitHub Release with its notes. The tag starts the FlakeHub workflow. A tag never moves, and a version older than the latest tag is refused.
-
-If `Unreleased` doesn't name the new default Blood release, the pull request adds that entry. To change the notes, push a commit to the pull request, and the workflow leaves it alone from then on.
-
-To retry after a failure, run the workflow by hand on `main`. It does only what is missing. A run by hand also skips the wait for Verify source.
+1. Check the release notes, source commit, archive hashes, seed and security floor. Keep older entries intact.
+2. Run `just upstream-diff` to compare assets, editors, libraries and CLI flags. Review the changes to the bundled skill separately. For each version, get its directory with `nix build --no-link --print-out-paths "git+file://$PWD#legacyPackages.$(nix config show system).bloodReleases.\"$version\".rawSkill"` and compare the directories with `diff -ru`.
+3. Run `just ci`. Push only the reviewed changes to a branch on `averagechris/blood-nix` and open a PR against its `main`. Check the Linux source verification results for the proposed default when Actions is enabled. For a backfill, run `just verify-source VERSION` on a supported host.
+4. A maintainer decides when to merge. This fork does not sync packaging changes, push tags or publish releases.
 
 ## Compiler and standard library
 
 Blood records a hash of its own executable in `std-store/sysroot.k2` and rejects a store that another binary sealed. Linux builds patch the executable, so `unwrapped.nix` patches it first and then seals a new store. macOS builds keep the signed release as it is. Nothing may change `blood` or `std-store/` after that.
 
 When Blood adds a global flag, add it to `seek_word` in `wrapper.sh`. Otherwise the update guard can miss a command that follows the flag.
-
-## Repository settings
-
-The update and release workflows authenticate with a repository-scoped GitHub App stored in `BUMP_APP_ID` and `BUMP_APP_PRIVATE_KEY` (`contents: write`, `pull_requests: write`). Pull requests from the App trigger `ci.yml` and merge automatically once all four required checks pass on `main`. Tags from the App trigger `flakehub.yml`, which tags pushed with `GITHUB_TOKEN` would not.
