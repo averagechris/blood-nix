@@ -28,7 +28,7 @@
   attributeName = version: "blood_${lib.replaceStrings ["." "-"] ["_" "_"] version}";
   bloodReleases = lib.mapAttrs (_: packageRelease) releases;
   blood = bloodReleases.${pins.default};
-  tree-sitter-blood = callPackage ./tree-sitter-blood {inherit release;};
+  inherit (blood) tree-sitter-blood;
 in {
   inherit blood bloodReleases selectBlood tree-sitter-blood;
   buildBloodPackage = callPackage ./build-blood-package {inherit selectBlood;};

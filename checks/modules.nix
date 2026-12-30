@@ -278,6 +278,20 @@
       });
       expected = zedOutputs hello;
     };
+    "Helix follows a non-default compiler release" = let
+      package = self.legacyPackages.${system}.blood_0_0_19;
+      config = evaluateEditors true {
+        enable = true;
+        inherit package;
+        editors.helix.enable = true;
+      };
+    in {
+      expr = fileSources config.xdg.configFile;
+      expected = {
+        "helix/runtime/grammars/blood.so" = "${package.tree-sitter-blood}/parser";
+        "helix/runtime/queries/blood" = "${package.tree-sitter-blood}/queries";
+      };
+    };
     "home-manager configures Helix only" = {
       expr = editorOutputs helixHome;
       expected =
