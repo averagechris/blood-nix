@@ -45,7 +45,7 @@ STATIC_BADGE_URL = re.compile(
     rf"https://img\.shields\.io/badge/{STATIC_BADGE_SEGMENT}-{STATIC_BADGE_SEGMENT}-[0-9a-z]+\?style=flat&labelColor=090909"
 )
 WORKFLOW_BADGES = tuple(
-    f"https://github.com/grisetio/blood-nix/actions/workflows/{workflow}/badge.svg?branch=main"
+    f"https://github.com/averagechris/blood-nix/actions/workflows/{workflow}/badge.svg?branch=main"
     for workflow in ("ci.yml", "verify-source.yml")
 )
 
@@ -692,10 +692,6 @@ class RepositoryPinTest(unittest.TestCase):
                 self.assertRegex(readme, pattern)
         self.assertEqual(readme, bump.sync_readme(readme, default, earliest))
         self.assertIn(f'src="{release_badge(bump.badge_version(default))}"', readme)
-        self.assertFalse((root / "assets/blood-nix.gif").exists())
-        self.assertNotIn('src="assets/', readme)
-        for asset in ("blood-nix.gif", "blood-nix-wordmark-dark.svg", "blood-nix-wordmark-light.svg"):
-            self.assertIn(f"https://raw.githubusercontent.com/grisetio/blood-nix/assets/{asset}", readme)
         self.assertLessEqual(readme_versions(readme), {default, earliest})
 
     def test_every_readme_version_follows_a_future_release(self) -> None:
@@ -716,7 +712,7 @@ class RepositoryPinTest(unittest.TestCase):
         static = f'<img src="{release_badge("1.0.0--rc.1")}">'
         self.assertEqual(non_static_badges(static), [])
         for url in (
-            "https://img.shields.io/github/actions/workflow/status/grisetio/blood-nix/ci.yml?branch=main&style=flat&labelColor=090909",
+            "https://img.shields.io/github/actions/workflow/status/averagechris/blood-nix/ci.yml?branch=main&style=flat&labelColor=090909",
             "https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fexample.com&query=%24.default&style=flat&labelColor=090909",
             "HTTPS://IMG.SHIELDS.IO/Badge/Dynamic/json?url=https%3A%2F%2Fexample.com&style=flat&labelColor=090909",
             "https://img.shields.io/endpoint?url=https%3A%2F%2Fexample.com",

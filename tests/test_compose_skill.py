@@ -13,7 +13,7 @@ INTRO = "---\nname: blood\n---\n\n# Blood\n\nIntro.\n\n"
 BODY = "## Write this\n\n```md\n## Install\nfake\n```\n\n## The CLI\n\ntext\n\n"
 INSTALL = "## Install\n\nRun curl install.sh from releases/download.\n\n"
 NEXT = "## Further reading\n\nmore\n"
-NIX_SECTION = "## Nix\n\nUse `github:grisetio/blood-nix`.\n"
+NIX_SECTION = "## Nix\n\nUse `github:averagechris/blood-nix`.\n"
 README = (
     "# blood-nix\n\n"
     "## Quick start\n\nhi\n\n"

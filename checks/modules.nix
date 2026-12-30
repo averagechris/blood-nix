@@ -346,7 +346,7 @@
 in
   assert lib.assertMsg (failures == []) report;
     runCommand "blood-modules-check" {nativeBuildInputs = [blood helix-unwrapped];} ''
-      grep -Fq 'github:grisetio/blood-nix' ${skill}/SKILL.md
+      grep -Fq 'github:averagechris/blood-nix' ${skill}/SKILL.md
       grep -Fxq '## Nix' ${skill}/SKILL.md
       grep -Fxq '## Where to read next' ${skill}/SKILL.md
       test -s ${skill}/references/nix.md

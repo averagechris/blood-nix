@@ -8,11 +8,13 @@
   inherit (stdenv.hostPlatform) system;
 
   outputsOf = path: let
-    outputs = (import (path + "/flake.nix")).outputs {
-      inherit nixpkgs;
-      self = outputs;
-      blood-nix = self;
-    };
+    template = import (path + "/flake.nix");
+    outputs = assert lib.assertMsg (template.inputs.blood-nix.url == "github:averagechris/blood-nix") "wrong blood-nix input in ${toString path}";
+      template.outputs {
+        inherit nixpkgs;
+        self = outputs;
+        blood-nix = self;
+      };
   in
     outputs;
 
