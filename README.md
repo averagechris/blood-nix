@@ -218,7 +218,7 @@ Workspace {
 
 ### Dev shell
 
-`mkDevShell` gives a project the same compiler as its build, plus Git and LLD, and Clang on Linux:
+`mkDevShell` gives a project the same compiler as its build, plus minimal Git and LLD, and Clang on Linux. Add `pkgs.git` to `packages` if you need Git manuals, Perl commands or the macOS keychain helper.
 
 ```nix
 devShells.default = blood-nix.lib.${system}.mkDevShell {
@@ -397,7 +397,7 @@ If you set `binary.path` or `binary.arguments`, supply the full argument list, i
 
 - **Updates come from Nix.** `blood update`, `blood toolchain install`, and `blood toolchain default` exit with status 2 and say what to do instead.
 - **The installed compiler runs.** `BLOOD_TOOLCHAIN` defaults to `local`, so a project's `toolchain:` pin does not download another compiler. `buildBloodPackage` and `mkDevShell` follow the pin instead. Set `BLOOD_TOOLCHAIN` to choose one yourself.
-- **Tools are there when you need them.** LLD follows your own `PATH`, so your version wins. The LLD that comes with `blood` records where each Nix library is, so programs find their libraries when they run. Plain `pkgs.lld` doesn't. `BLOOD_GIT` defaults to Nix's `git` so `blood pkg` does not hit macOS's `/usr/bin/git` shim inside sandboxed builds; set `BLOOD_GIT` to an absolute path to use a different Git.
+- **Tools are there when you need them.** LLD follows your own `PATH`, so your version wins. The LLD that comes with `blood` records where each Nix library is, so programs find their libraries when they run. Plain `pkgs.lld` doesn't. `BLOOD_GIT` defaults to Nix's `gitMinimal` so `blood pkg` does not hit macOS's `/usr/bin/git` shim inside sandboxed builds; set `BLOOD_GIT` to an absolute path to use a different Git.
 - **The right Clang is used.** `BLOOD_CC` defaults to Nix's wrapped `clang`, so programs build without a system compiler. A `clang` on your `PATH` is not used. To use another one, set `BLOOD_CC`. On Linux, Nix's `_FORTIFY_SOURCE` hardening stays on for optimized builds and is off for unoptimized ones such as `blood test`, because glibc warns about that combination and `-Werror` would turn the warning into an error.
 - **macOS programs link without Xcode.** `SDKROOT` defaults to Nix's Apple SDK. If you set `SDKROOT` or `DEVELOPER_DIR`, your choice wins. Blood still calls Apple's own tools for static libraries, and for dynamic libraries built without LTO, so those need the Xcode command line tools.
 - **C sources in external packages compile on Linux.** Blood lets an external package's C sources read only the package's own files and the headers beside the compiler. The default Clang therefore carries the glibc and Linux kernel headers.

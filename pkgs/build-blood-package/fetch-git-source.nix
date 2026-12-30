@@ -1,7 +1,7 @@
 {
   lib,
   cacert,
-  git,
+  gitMinimal,
   runCommand,
 }: {
   url,
@@ -17,7 +17,7 @@
 
   commitObject =
     runCommand "git-commit-${builtins.hashString "sha256" (builtins.toJSON [url tags])}" {
-      nativeBuildInputs = [git];
+      nativeBuildInputs = [gitMinimal];
       preferLocalBuild = true;
       env = {
         GIT_SSL_CAINFO = "${cacert}/etc/ssl/certs/ca-bundle.crt";
