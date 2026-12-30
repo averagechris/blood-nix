@@ -19,7 +19,7 @@ runCommand "blood-skill-check" {} ''
     test -s "${blood-skill-nix}/$file"
   done
   grep -Fxq '## Nix' ${blood-skill-nix}/SKILL.md
-  grep -Fq 'github:grisetio/blood-nix' ${blood-skill-nix}/SKILL.md
+  grep -Fq 'github:averagechris/blood-nix' ${blood-skill-nix}/SKILL.md
   grep -Fq 'buildBloodPackage' ${blood-skill-nix}/SKILL.md
   grep -Fq 'nix develop -c blood' ${blood-skill-nix}/SKILL.md
   grep -Fxq '## Build a Blood package' ${blood-skill-nix}/references/nix.md

@@ -11,4 +11,4 @@ Reload the window after you change one of these settings:
 | `blood.lsp.arguments` | `["lsp"]` | Every argument for the executable. Put global flags such as `--db` before `lsp`. |
 | `blood.lsp.env` | `{}` | Environment variables to add to the editor's own |
 
-[blood-nix](https://github.com/grisetio/blood-nix) adds the language server client to upstream's extension.
+[blood-nix](https://github.com/averagechris/blood-nix) adds the language server client to upstream's extension.

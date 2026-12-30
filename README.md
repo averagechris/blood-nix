@@ -1,22 +1,10 @@
-<p align="center">
-  <img src="https://raw.githubusercontent.com/grisetio/blood-nix/assets/blood-nix.gif" alt="Hollow glass Nix logo filling with blood" width="160">
-</p>
+# blood-nix
+
+Nix packages, modules, templates and an offline builder for [Blood](https://github.com/anomalyco/blood). This fork reviews compiler updates on [averagechris/blood-nix](https://github.com/averagechris/blood-nix).
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/grisetio/blood-nix/assets/blood-nix-wordmark-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/grisetio/blood-nix/assets/blood-nix-wordmark-light.svg">
-    <img src="https://raw.githubusercontent.com/grisetio/blood-nix/assets/blood-nix-wordmark-dark.svg" alt="BLOOD-NIX" width="219">
-  </picture>
-</p>
-
-<p align="center">
-  Hermetic Nix packages, modules, templates, and an offline builder for the <a href="https://github.com/anomalyco/blood">Blood programming language</a>.
-</p>
-
-<p align="center">
-  <a href="https://github.com/grisetio/blood-nix/actions/workflows/ci.yml"><img src="https://github.com/grisetio/blood-nix/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
-  <a href="https://github.com/grisetio/blood-nix/actions/workflows/verify-source.yml"><img src="https://github.com/grisetio/blood-nix/actions/workflows/verify-source.yml/badge.svg?branch=main" alt="Verify source status"></a>
+  <a href="https://github.com/averagechris/blood-nix/actions/workflows/ci.yml"><img src="https://github.com/averagechris/blood-nix/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
+  <a href="https://github.com/averagechris/blood-nix/actions/workflows/verify-source.yml"><img src="https://github.com/averagechris/blood-nix/actions/workflows/verify-source.yml/badge.svg?branch=main" alt="Verify source status"></a>
   <a href="pkgs/releases.json"><img src="https://img.shields.io/badge/blood-v0.0.26-dc1f3a?style=flat&labelColor=090909" alt="Pinned Blood release"></a>
   <a href="#platforms"><img src="https://img.shields.io/badge/systems-linux%20%C2%B7%20darwin-30363d?style=flat&labelColor=090909" alt="Supported systems: Linux and macOS"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-30363d?style=flat&labelColor=090909" alt="MIT license"></a>
@@ -29,13 +17,13 @@
 Run Blood without installing it:
 
 ```sh
-nix run github:grisetio/blood-nix -- --version
+nix run github:averagechris/blood-nix -- --version
 ```
 
 Start a project:
 
 ```sh
-nix flake init -t github:grisetio/blood-nix#app
+nix flake init -t github:averagechris/blood-nix#app
 nix develop
 blood test
 ```
@@ -47,25 +35,24 @@ Add it to a flake:
 ```nix
 {
   inputs.blood-nix = {
-    url = "github:grisetio/blood-nix";
+    url = "github:averagechris/blood-nix";
     inputs.nixpkgs.follows = "nixpkgs";
   };
 }
 ```
 
-That URL follows `main`. To follow tagged releases instead, use [FlakeHub](https://flakehub.com/flake/grisetio/blood-nix):
-
-```nix
-url = "https://flakehub.com/f/grisetio/blood-nix/0.*";
-```
+The first lock resolves this fork's `main`. Review and commit `flake.lock` before entering the shell. For a specific revision, append `/<commit>` to the input URL. Update with `nix flake update blood-nix` and review the lock diff.
 
 ### Without flakes
 
 `default.nix` gives you the same packages and builders with your own nixpkgs:
 
 ```nix
-{pkgs ? import <nixpkgs> {}}: let
-  blood-nix = import (builtins.fetchTarball "https://github.com/grisetio/blood-nix/archive/main.tar.gz") {inherit pkgs;};
+{pkgs ? import <nixpkgs> {}, rev, sha256}: let
+  blood-nix = import (builtins.fetchTarball {
+    url = "https://github.com/averagechris/blood-nix/archive/${rev}.tar.gz";
+    inherit sha256;
+  }) {inherit pkgs;};
 in
   blood-nix.buildBloodPackage {
     pname = "app";
@@ -74,7 +61,7 @@ in
   }
 ```
 
-To pin blood-nix, put a commit in place of `main` and give `fetchTarball` its `sha256`. `blood-nix` has every package below, plus `bloodReleases`, `buildBloodPackage`, `mkDevShell`, and `selectBlood`. In a checkout, `nix-build -A blood` builds the default release. The modules and templates need the flake.
+Pass the reviewed commit as `rev` and its unpacked hash as `sha256`. `blood-nix` has every package below, plus `bloodReleases`, `buildBloodPackage`, `mkDevShell`, and `selectBlood`. In a checkout, `nix-build -A blood` builds the default release. The modules and templates need the flake.
 
 ## Platforms
 
@@ -290,10 +277,10 @@ Repeat this when `package.lock` changes, or when Nix reports a hash mismatch aft
 
 ## Pin a specific Blood release
 
-`blood` is the default release. Every attested release stays available from `v0.0.19` on:
+`blood` is the default release. The fork keeps previous pins available from `v0.0.19` on:
 
 ```sh
-nix run github:grisetio/blood-nix#blood_0_0_26 -- --version
+nix run github:averagechris/blood-nix#blood_0_0_26 -- --version
 ```
 
 A project that pins a release [gets it automatically](#compiler-version). Each release is also a full package with its own `skill` and a `buildBloodPackage` that ignores the project's pin, and the modules accept it as `package`:
@@ -346,7 +333,7 @@ The Home Manager module can also install the agent skill:
 | `antigravity` | `.gemini/antigravity/skills/blood` |
 | `opencode` | `.config/opencode/skills/blood` |
 
-The module installs `blood.skill`, which removes upstream's `## Install` section, prepends a `## Nix` section pointing at `github:grisetio/blood-nix`, and adds `references/nix.md`. For the default release, that is `packages.<system>.blood-skill-nix`. `packages.<system>.blood-skill` holds the original.
+The module installs `blood.skill`, which removes upstream's `## Install` section, prepends a `## Nix` section pointing at `github:averagechris/blood-nix`, and adds `references/nix.md`. For the default release, that is `packages.<system>.blood-skill-nix`. `packages.<system>.blood-skill` holds the original.
 
 Every module has `package` and `extraPackages` options. On Linux, each one also installs `blood.lld`, the LLD that `blood` uses. If you install `pkgs.lld` yourself, yours is used instead.
 

@@ -56,7 +56,7 @@
   }: let
     manifestPin = readToolchain src;
     lockPin = pinInLock {inherit lockFile src;};
-    command = arguments: "run `blood ${arguments}` (without a dev shell: `nix run github:grisetio/blood-nix -- ${arguments}`)";
+    command = arguments: "run `blood ${arguments}` (without a dev shell: `nix run github:averagechris/blood-nix -- ${arguments}`)";
     pin =
       if toolchain != null
       then {
