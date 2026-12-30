@@ -40,7 +40,7 @@ in
       grep -Fxq 'watch_file flake.nix flake.lock workspace.blood package.blood package.lock' "$template/.envrc"
       grep -Fxq 'use flake "git+file://$PWD"' "$template/.envrc"
       grep -Fq 'mkDevShell {src = ./.;}' "$template/flake.nix"
-      for instruction in '$BLOOD_NIX_SKILL/SKILL.md' 'nix develop' 'blood check' 'blood test' 'nix flake check' 'nix build --no-link' package.lock; do
+      for instruction in 'github:averagechris/blood-nix#versions' '$BLOOD_NIX_SKILL/SKILL.md' 'nix develop' 'blood check' 'blood test' 'nix flake check' 'nix build --no-link' package.lock; do
         grep -Fq "$instruction" "$template/AGENTS.md"
       done
     done

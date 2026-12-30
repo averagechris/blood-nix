@@ -7,3 +7,4 @@ This is a Blood workspace built with Nix. `workspace.blood` lists its packages.
 - Before you finish, run `blood check`, `blood test`, `nix flake check`, and `nix build --no-link`.
 - After `blood pkg add`, commit `package.lock`. The Nix build reads the packages from it offline, so there is no hash to update.
 - Run `git add` on new files before a Nix command, because Nix ignores files that Git does not track.
+- Before a compiler upgrade, run `nix run github:averagechris/blood-nix#versions -- X.Y.Z` with the current version. Review each release and follow the [project upgrade guide](https://github.com/averagechris/blood-nix#upgrade-a-project).
