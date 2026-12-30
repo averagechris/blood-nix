@@ -93,7 +93,7 @@ The `releases` check evaluates every release and runs the newest one older than 
 
 Every six hours [Update Blood](.github/workflows/update.yml) tries one missing stable release at or above the security floor with all three archives and checksums. Odd-numbered runs pick the newest. Even-numbered runs take turns among the older releases. If only one version is missing, every run tries it.
 
-The read-only job runs `just bump --no-default VERSION` and the repository pin tests. A separate job runs `just check-release VERSION` on each supported platform using that same record. It checks archive hashes through Nix, exercises the compiler and wrapper, and checks that the managed skill builds and reports the right version.
+The read-only job runs `just bump --no-default VERSION` and the repository pin tests. A separate job runs `just check-release VERSION` on each supported platform using that same record. It checks archive hashes through Nix, exercises the compiler and wrapper, builds the grammar and checks its parser and Helix query files, and verifies that the managed skill builds and reports the right version.
 
 Only the final job can write. It starts from the original commit on `averagechris/blood-nix`, adds the tested record to `pkgs/releases.json` and pushes to main with the built-in GitHub token. It runs no downloaded compiler or installer. No App, PR approval or release credentials are needed. Branch rules must allow that push. [GitHub does not trigger another push workflow for that token](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow), so the platform checks run before the push.
 

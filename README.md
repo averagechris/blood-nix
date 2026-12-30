@@ -89,7 +89,7 @@ nix develop "git+file://$PWD" -c blood toolchain use X.Y.Z
 nix develop "git+file://$PWD" -c blood --version
 ```
 
-The development shell selects the matching Blood skill. The fork's `blood-ui`, editor plugins and Tree-sitter grammar still follow the fork's default compiler. If you use them, check your UI build and editor support with the new compiler.
+The development shell selects the matching Blood skill. Home Manager uses the selected compiler's grammar for Helix. The standalone `tree-sitter-blood` package, `blood-ui` and other editor plugins follow the fork's default compiler. If you use them, check your UI build and editor support with the new compiler.
 
 If `package.lock` includes Blood's own packages, update them with `nix develop "git+file://$PWD" -c blood pkg update`. This can fetch packages and move other dependencies. Inspect the lock diff, apply any code migrations, and run the checks.
 
@@ -393,6 +393,10 @@ The Home Manager module can also install the agent skill:
 | `antigravity` | `.gemini/antigravity/skills/blood` |
 | `opencode` | `.config/opencode/skills/blood` |
 
+Each compiler exposes its matching parser and queries as `blood.tree-sitter-blood`.
+When you set `programs.blood.package` to another release, Helix uses that
+release's grammar. Custom packages without this attribute use the default grammar.
+
 The module installs `blood.skill`, which removes upstream's `## Install` section, prepends a `## Nix` section pointing at `github:averagechris/blood-nix`, and adds `references/nix.md`. For the default release, that is `packages.<system>.blood-skill-nix`. `packages.<system>.blood-skill` holds the original.
 
 Every module has `package` and `extraPackages` options. On Linux, each one also installs `blood.lld`, the LLD that `blood` uses. If you install `pkgs.lld` yourself, yours is used instead.
@@ -479,7 +483,7 @@ blood-nix.packages.${system}.blood.override {
 
 ## Update Blood
 
-The [update workflow](.github/workflows/update.yml) checks every six hours. It alternates between the newest missing release and older gaps so a failed check only holds up that version. It adds one verified stable release at a time after testing the compiler and matching skill on all three platforms. A new entry leaves the default compiler, minimum allowed version and existing project locks alone.
+The [update workflow](.github/workflows/update.yml) checks every six hours. It alternates between the newest missing release and older gaps so a failed check only holds up that version. It adds one verified stable release at a time after testing the compiler, grammar and matching skill on all three platforms. A new entry leaves the default compiler, minimum allowed version and existing project locks alone.
 
 Maintainers can [change the default](CONTRIBUTING.md#review-a-compiler-update) separately. To prepare a change locally, run one of these commands in a checkout.
 

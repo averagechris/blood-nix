@@ -63,6 +63,7 @@ in
       lld = linker;
       inherit (release) commit commitObject oldestPin seed source;
       linuxArchive = release.archive "x86_64-linux";
+      tree-sitter-blood = callPackage ../tree-sitter-blood {inherit release;};
       rawSkill = blood-skill;
       skill = callPackage ../blood-skill/nix-managed.nix {
         inherit blood-skill;

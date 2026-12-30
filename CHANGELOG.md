@@ -4,6 +4,10 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## Unreleased
 
+### Changed
+
+- Each Blood compiler exposes its own `tree-sitter-blood` grammar. Home Manager uses it for Helix when you choose a non-default compiler.
+
 ## 0.7.0 - 2026-12-28
 
 ### Changed

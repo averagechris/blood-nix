@@ -7,7 +7,7 @@ self: {
 }: let
   cfg = config.programs.blood;
   inherit (pkgs.stdenv.hostPlatform) isDarwin isLinux system;
-  inherit (self.packages.${system}) tree-sitter-blood;
+  tree-sitter-blood = cfg.package.tree-sitter-blood or self.packages.${system}.tree-sitter-blood;
 
   skillDirectories = {
     claudeCode = ".claude/skills/blood";

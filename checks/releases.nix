@@ -19,7 +19,7 @@
   evaluate = release: {
     inherit (release) version;
     derivations =
-      map drvPath ([release release.skill release.tests.packaging]
+      map drvPath ([release release.skill release.tree-sitter-blood release.tests.packaging]
         ++ lib.optional (hasSeed release) release.tests.source);
   };
   evaluated = lib.mapAttrs (_: evaluate) bloodReleases;
@@ -79,6 +79,7 @@
   candidates = lib.take 1 (lib.filter (version: lib.versionOlder blood.version version) newestFirst);
 in
   assert lib.assertMsg (lib.all (version: evaluated.${version}.version == version) (builtins.attrNames evaluated)) "bloodReleases has a key that differs from its package's version";
+  assert lib.assertMsg (lib.all (release: release.tree-sitter-blood.version == release.version) (builtins.attrValues bloodReleases)) "a grammar differs from its compiler's version";
   assert lib.assertMsg (evaluated.${blood.version} == evaluate blood) "packages.blood differs from its entry in bloodReleases";
   assert lib.assertMsg (evaluate legacyPackages.blood_0_0_19 == evaluated."0.0.19") "blood_0_0_19 differs from bloodReleases.\"0.0.19\"";
   assert lib.assertMsg (lib.mapAttrs (_: evaluate) overlay.bloodReleases == evaluated) "the overlay's bloodReleases differs from legacyPackages";
